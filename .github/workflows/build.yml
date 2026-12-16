@@ -1,0 +1,45 @@
+name: Compilar APK
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk Despertador.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Despertador-apk
+          path: Despertador.apk
+
+      # En main, publica el APK en la página de Releases para descargarlo fácil desde el teléfono.
+      - name: Publicar en Releases
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Despertador (última versión)
+          body: "Descarga **Despertador.apk** desde el teléfono e instálalo."
+          files: Despertador.apk
+          make_latest: true
