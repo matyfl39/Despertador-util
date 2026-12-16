@@ -36,10 +36,10 @@ class AlarmService : Service() {
     private var alarmId = -1
     private var challenge = Challenge.MATH
 
-    /** Cada pocos segundos vuelve a subir el volumen al máximo (por si lo bajas dormido). */
+    /** Cada pocos segundos vuelve a subir el volumen al nivel elegido (por si lo bajas dormido). */
     private val volumeKeeper = object : Runnable {
         override fun run() {
-            forceMaxVolume()
+            enforceVolume()
             handler.postDelayed(this, 2000)
         }
     }
@@ -118,12 +118,14 @@ class AlarmService : Service() {
         }
     }
 
-    private fun forceMaxVolume() {
+    /** Pone el volumen de alarma al nivel elegido en ajustes y no deja que baje de ahí. */
+    private fun enforceVolume() {
         val am = getSystemService(AudioManager::class.java)
         runCatching {
             val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            if (am.getStreamVolume(AudioManager.STREAM_ALARM) < max) {
-                am.setStreamVolume(AudioManager.STREAM_ALARM, max, 0)
+            val target = AppSettings.alarmStreamLevel(this, max)
+            if (am.getStreamVolume(AudioManager.STREAM_ALARM) < target) {
+                am.setStreamVolume(AudioManager.STREAM_ALARM, target, 0)
             }
         }
     }
@@ -132,7 +134,11 @@ class AlarmService : Service() {
         if (player != null) return
         val am = getSystemService(AudioManager::class.java)
         if (savedVolume < 0) savedVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
-        forceMaxVolume()
+        // Fija exactamente el volumen elegido (también lo baja si el sistema estaba más alto).
+        runCatching {
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+            am.setStreamVolume(AudioManager.STREAM_ALARM, AppSettings.alarmStreamLevel(this, max), 0)
+        }
 
         val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)

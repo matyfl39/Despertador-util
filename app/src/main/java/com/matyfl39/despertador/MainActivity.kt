@@ -9,9 +9,15 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
@@ -21,6 +27,7 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.TimePicker
@@ -55,6 +62,8 @@ class MainActivity : Activity() {
 
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(list, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+
+        root.addView(volumeCard(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
 
         root.addView(Button(this).apply {
             text = "Probar alarma ahora"
@@ -130,6 +139,60 @@ class MainActivity : Activity() {
         })
         setOnClickListener { editAlarm(alarm) }
         setOnLongClickListener { confirmDelete(alarm); true }
+    }
+
+    private fun volumeCard(): View = card().apply {
+        orientation = LinearLayout.VERTICAL
+        val title = text("", 16f, bold = true)
+        fun label(p: Int) { title.text = "🔊 Volumen de la alarma: $p%" }
+        val current = AppSettings.volumePercent(this@MainActivity)
+        label(current)
+        addView(title)
+        addView(text("Al soltar la barra suena una muestra. Aunque bajes el volumen del teléfono, la alarma vuelve a este nivel.", 13f, color = 0xAAFFFFFF.toInt()))
+        addView(SeekBar(this@MainActivity).apply {
+            min = AppSettings.MIN_VOLUME / 10
+            max = 10
+            progress = current / 10
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, value: Int, fromUser: Boolean) = label(value * 10)
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) {
+                    AppSettings.setVolumePercent(this@MainActivity, sb.progress * 10)
+                    previewVolume()
+                }
+            })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+    }
+
+    private var preview: Ringtone? = null
+    private val previewHandler = Handler(Looper.getMainLooper())
+
+    /** Reproduce 2 segundos del tono de alarma al volumen elegido y deja el volumen como estaba. */
+    private fun previewVolume() {
+        if (AlarmService.isRinging) return
+        val am = getSystemService(AudioManager::class.java)
+        val before = am.getStreamVolume(AudioManager.STREAM_ALARM)
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        previewHandler.removeCallbacksAndMessages(null)
+        preview?.stop()
+        runCatching { am.setStreamVolume(AudioManager.STREAM_ALARM, AppSettings.alarmStreamLevel(this, max), 0) }
+        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        preview = RingtoneManager.getRingtone(this, uri)?.apply {
+            audioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+            play()
+        }
+        previewHandler.postDelayed({
+            preview?.stop()
+            preview = null
+            runCatching { am.setStreamVolume(AudioManager.STREAM_ALARM, before, 0) }
+        }, 2000)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // Corta el sonido de muestra; el volumen se restaura igual con la tarea programada.
+        preview?.stop()
     }
 
     private fun refreshWarnings() {
