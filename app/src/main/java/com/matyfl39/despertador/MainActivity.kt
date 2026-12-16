@@ -50,9 +50,13 @@ class MainActivity : Activity() {
         }
         root.addView(text("Despertador", 34f, bold = true))
         root.addView(text("Solo se apaga si completas el reto.", 15f, color = 0xAAFFFFFF.toInt()))
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
+        root.addView(text("Versión ${version ?: "?"}", 12f, color = 0x66FFFFFF))
 
         warnings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(warnings, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+
+        root.addView(volumeCard(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         root.addView(Button(this).apply {
             text = "+  Nueva alarma"
@@ -62,8 +66,6 @@ class MainActivity : Activity() {
 
         list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(list, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-
-        root.addView(volumeCard(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
 
         root.addView(Button(this).apply {
             text = "Probar alarma ahora"
