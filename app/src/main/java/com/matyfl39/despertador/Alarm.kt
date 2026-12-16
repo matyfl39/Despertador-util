@@ -106,3 +106,25 @@ object AlarmStore {
 
     fun newId(ctx: Context): Int = (all(ctx).maxOfOrNull { it.id } ?: 0) + 1
 }
+
+/** Ajustes generales de la app. */
+object AppSettings {
+    private const val PREFS = "settings"
+    private const val KEY_VOLUME = "volume_percent"
+    const val MIN_VOLUME = 10
+
+    private fun prefs(ctx: Context) =
+        ctx.createDeviceProtectedStorageContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Volumen de la alarma en porcentaje (10–100). */
+    fun volumePercent(ctx: Context): Int =
+        prefs(ctx).getInt(KEY_VOLUME, 100).coerceIn(MIN_VOLUME, 100)
+
+    fun setVolumePercent(ctx: Context, percent: Int) {
+        prefs(ctx).edit().putInt(KEY_VOLUME, percent.coerceIn(MIN_VOLUME, 100)).apply()
+    }
+
+    /** Convierte el porcentaje en un nivel del volumen de alarma del sistema (mínimo 1). */
+    fun alarmStreamLevel(ctx: Context, max: Int): Int =
+        Math.ceil(max * volumePercent(ctx) / 100.0).toInt().coerceIn(1, max)
+}

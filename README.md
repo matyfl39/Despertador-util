@@ -4,7 +4,7 @@ App de Android personal: una alarma que **sí suena** y que **solo se apaga si c
 
 ## Qué hace
 
-- **Suena siempre**: usa `setAlarmClock` (el mismo mecanismo que el reloj del sistema), así que ignora el ahorro de batería y el modo Doze. Sube el volumen de alarma al máximo y lo vuelve a subir cada 2 s si lo bajas. Vibra a la vez.
+- **Suena siempre**: usa `setAlarmClock` (el mismo mecanismo que el reloj del sistema), así que ignora el ahorro de batería y el modo Doze. Pone el volumen de alarma al nivel que elijas en la app (100% por defecto) y lo vuelve a subir cada 2 s si lo bajas. Vibra a la vez.
 - **Sin botón de apagar ni posponer**: la pantalla de la alarma aparece aunque el teléfono esté bloqueado; "atrás" y los botones de volumen no hacen nada. Si sales con "inicio", sigue sonando y la notificación te lleva de vuelta al reto.
 - **Retos** (se eligen por alarma):
   - **Matemáticas**: 3 operaciones tipo `17 × 8 + 46`. Si fallas, cambia la operación.
